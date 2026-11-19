@@ -64,13 +64,14 @@ test('quote period list limits records to the selected year and optional month',
   assert.deepEqual(salesForQuotePeriod([january], '2026', '13'), [])
 })
 
-test('sales list puts pending sales first and then uses the newest quote date', () => {
+test('sales list puts pending sales first, blocked sales last, and then uses the newest quote date', () => {
   const sales = [
     { ...sale('2026-11-08', 100, 1, 'completed'), id: 'completed' },
     { ...sale('2026-11-03', 100, 1, 'pending'), id: 'pending-old' },
     { ...sale('2026-11-10', 100, 1, 'inProgress'), id: 'in-progress' },
     { ...sale('2026-11-12', 100, 1, 'pending'), id: 'pending-new' },
     { ...sale('2026-11-11', 100), id: 'legacy-pending', status: undefined },
+    { ...sale('2026-11-13', 100, 1, 'blocked'), id: 'blocked' },
   ]
 
   assert.deepEqual(sortSalesForList(sales).map((sale) => sale.id), [
@@ -79,6 +80,7 @@ test('sales list puts pending sales first and then uses the newest quote date', 
     'pending-old',
     'in-progress',
     'completed',
+    'blocked',
   ])
-  assert.deepEqual(sales.map((sale) => sale.id), ['completed', 'pending-old', 'in-progress', 'pending-new', 'legacy-pending'])
+  assert.deepEqual(sales.map((sale) => sale.id), ['completed', 'pending-old', 'in-progress', 'pending-new', 'legacy-pending', 'blocked'])
 })
