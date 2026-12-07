@@ -2,12 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { calculateSaleTotals } from '../lib/sales-calculations.mjs'
-import { calculateQuoteItem, calculateQuoteTotals, quoteItemsFromSale } from '../lib/quote-calculations.mjs'
+import { calculateQuoteItem, calculateQuoteTotals, calculateSplitPayment, quoteItemsFromSale } from '../lib/quote-calculations.mjs'
 
 const close = (actual, expected) => {
   assert.notEqual(actual, null)
   assert.ok(Math.abs(actual - expected) < 1e-9, `Expected ${actual} to be close to ${expected}`)
 }
+
+test('split payments add up to the quote total including odd won', () => {
+  assert.deepEqual(calculateSplitPayment(1727000), { deposit: 863500, balance: 863500 })
+  assert.deepEqual(calculateSplitPayment(101), { deposit: 51, balance: 50 })
+})
 
 test('VAT-inclusive quote extracts included VAT without changing the total', () => {
   const item = calculateQuoteItem({ price: '1100', qty: '2', vatIncluded: true })

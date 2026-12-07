@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { calculateSaleItem, calculateSaleTotals } from '../lib/sales-calculations.mjs'
-import { calculateQuoteItem, calculateQuoteTotals, quoteItemsFromSale } from '../lib/quote-calculations.mjs'
+import { calculateQuoteItem, calculateQuoteTotals, calculateSplitPayment, quoteItemsFromSale } from '../lib/quote-calculations.mjs'
 import {
   formatGroupedNumber,
   isNonNegativeInput as nonNegativeInput,
@@ -637,6 +637,7 @@ export default function QuotePage() {
   const [items, setItems] = useState([createItem(1)])
   const [notes, setNotes] = useState(createDefaultNotes)
   const [supplier, setSupplier] = useState(DEFAULT_SUPPLIER)
+  const [payment, setPayment] = useState({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
   const [savedQuotes, setSavedQuotes] = useState([])
   const [selectedQuoteId, setSelectedQuoteId] = useState('')
   const [linkedSaleId, setLinkedSaleId] = useState('')
@@ -650,6 +651,7 @@ export default function QuotePage() {
   const selectedSaleHasSabangnetAttachment = selectedSaleAttachments.some((attachment) => attachment.kind === 'sabangnet')
   const selectedSaleSabangnetIssues = selectedSale ? sabangnetValidationIssues(selectedSale) : []
   const totals = useMemo(() => calculateQuoteTotals(items), [items])
+  const splitPayment = useMemo(() => calculateSplitPayment(totals.total), [totals.total])
   const selectedSaleTotals = selectedSale ? calculateSaleTotals(selectedSale) : null
   const selectedSaleShippingNet = selectedSaleTotals?.shippingGross != null && selectedSaleTotals?.shippingCost != null
     ? selectedSaleTotals.shippingGross - selectedSaleTotals.shippingCost
@@ -1769,6 +1771,7 @@ export default function QuotePage() {
     setIntro(quote.intro || '아래와 같이 납품 및 청구합니다.')
     setItems(quote.items?.length ? quote.items.map((item, index) => createItem(item?.id ?? index + 1, item)) : [createItem(1)])
     setNotes(quote.notes?.length ? quote.notes : createDefaultNotes(quote.date || today()))
+    setPayment({ ...quote.payment, type: quote.payment?.type === 'split' ? 'split' : 'full', deposit: { ...quote.payment?.deposit, dueDate: quote.payment?.deposit?.dueDate || '' }, balance: { ...quote.payment?.balance, dueDate: quote.payment?.balance?.dueDate || '' } })
     if (quote.supplier) setSupplier({ ...DEFAULT_SUPPLIER, ...quote.supplier })
     setSelectedQuoteId(quote.id || '')
     setLinkedSaleId(quote.salesId || '')
@@ -1815,6 +1818,7 @@ export default function QuotePage() {
       setIntro('아래와 같이 납품 및 청구합니다.')
       setItems(quoteItems)
       setNotes(createDefaultNotes(quoteDate))
+      setPayment({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
       setSelectedQuoteId('')
       setLinkedSaleId(sale.id)
     }
@@ -1828,6 +1832,7 @@ export default function QuotePage() {
     setRecipientTitle('대표이사 귀하')
     setIntro('아래와 같이 납품 및 청구합니다.')
     setItems([createItem(1)])
+    setPayment({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
     setNotes(createDefaultNotes())
     setSelectedQuoteId('')
     setLinkedSaleId('')
@@ -1839,7 +1844,7 @@ export default function QuotePage() {
     const now = new Date().toISOString()
     const existingQuote = savedQuotes.find((quote) => quote.id === selectedQuoteId)
     const id = existingQuote?.id || makeId('quote')
-    const snapshot = { date, recipient, recipientTitle, intro, items, notes, supplier }
+    const snapshot = { date, recipient, recipientTitle, intro, items, notes, supplier, payment }
     const quote = {
       id,
       ...snapshot,
@@ -2525,7 +2530,7 @@ export default function QuotePage() {
               <div><div className="total-amount">₩ {comma(totals.total)}</div><div className="total-text">{toKorean(totals.total)}</div></div>
             </div>
 
-            <div className="action-row no-print"><button className="btn-light" onClick={addItem}>+ 품목 추가</button></div>
+            <div className="action-row no-print"><button className="btn-light" onClick={addItem}>+ 품목 추가</button><div className="quote-payment-selector" role="group" aria-label="입금 방식"><span>입금 방식</span><button type="button" className={`btn-light${payment.type === 'full' ? ' active' : ''}`} aria-pressed={payment.type === 'full'} onClick={() => setPayment((current) => ({ ...current, type: 'full' }))}>전체 결제</button><button type="button" className={`btn-light${payment.type === 'split' ? ' active' : ''}`} aria-pressed={payment.type === 'split'} onClick={() => setPayment((current) => ({ ...current, type: 'split' }))}>선금 · 잔금</button></div></div>
 
             <div className="quote-table-wrap">
               <table className="items-table">
@@ -2551,6 +2556,17 @@ export default function QuotePage() {
                 <tfoot><tr><td colSpan={5} className="center">합계</td><td className="num">{comma(totals.supply)}</td><td className="num">{comma(totals.vat)}</td><td colSpan={2}></td></tr></tfoot>
               </table>
             </div>
+
+            {payment.type === 'split' && <section className="quote-payment-plan" aria-label="선금 잔금 입금 안내">
+              <h3>입금 안내</h3>
+              <div className="quote-payment-rows">
+                {[['deposit', '선금', splitPayment.deposit], ['balance', '잔금', splitPayment.balance]].map(([part, label, amount]) => <div className="quote-payment-row" key={part}>
+                  <strong>{label} 50%</strong><span>₩ {comma(amount)}</span>
+                  <label className="no-print">입금 예정일 <input type="date" value={payment[part].dueDate} onChange={(event) => setPayment((current) => ({ ...current, [part]: { ...current[part], dueDate: event.target.value } }))} /></label>
+                  {payment[part].dueDate && <span className="quote-payment-print-date">입금 예정일: {payment[part].dueDate}</span>}
+                </div>)}
+              </div>
+            </section>}
 
             <div className="notes">
               {notes.map((note, index) => (

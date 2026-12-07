@@ -257,6 +257,20 @@ body {
 
 /* Action row */
 .action-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+.quote-payment-selector { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; font-weight: 700; }
+.quote-payment-selector .active { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+.quote-payment-selector .active:hover { background: #333; }
+.quote-payment-plan { margin-top: 16px; border: 1px solid #d2d2d2; break-inside: avoid; }
+.quote-payment-plan h3 { margin: 0; padding: 8px 12px; background: #1a1a1a; color: #fff; font-size: 13px; }
+.quote-payment-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.quote-payment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; font-size: 12px; }
+.quote-payment-row + .quote-payment-row { border-left: 1px solid #d2d2d2; }
+.quote-payment-row > span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.quote-payment-row label { width: 100%; display: flex; align-items: center; gap: 8px; }
+.quote-payment-row input { min-width: 0; font: inherit; }
+.quote-payment-row .quote-payment-print-date { display: none; }
+@media (max-width: 640px) { .action-row { flex-wrap: wrap; } .quote-payment-selector { margin-left: 0; } .quote-payment-rows { grid-template-columns: 1fr; } .quote-payment-row + .quote-payment-row { border-left: 0; border-top: 1px solid #d2d2d2; } }
+@media print { .quote-payment-plan h3 { background: #1a1a1a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .quote-payment-row .quote-payment-print-date { display: block; width: 100%; font-size: 11px; font-weight: normal; } }
 .btn-light {
   padding: 6px 14px;
   font-size: 12px;
