@@ -2562,8 +2562,6 @@ export default function QuotePage() {
               <div className="quote-payment-rows">
                 {[['deposit', '선금', splitPayment.deposit], ['balance', '잔금', splitPayment.balance]].map(([part, label, amount]) => <div className="quote-payment-row" key={part}>
                   <strong>{label} 50%</strong><span>₩ {comma(amount)}</span>
-                  <label className="no-print">입금 예정일 <input type="date" value={payment[part].dueDate} onChange={(event) => setPayment((current) => ({ ...current, [part]: { ...current[part], dueDate: event.target.value } }))} /></label>
-                  {payment[part].dueDate && <span className="quote-payment-print-date">입금 예정일: {payment[part].dueDate}</span>}
                 </div>)}
               </div>
             </section>}

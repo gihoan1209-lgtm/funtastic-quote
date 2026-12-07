@@ -266,11 +266,8 @@ body {
 .quote-payment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; font-size: 12px; }
 .quote-payment-row + .quote-payment-row { border-left: 1px solid #d2d2d2; }
 .quote-payment-row > span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.quote-payment-row label { width: 100%; display: flex; align-items: center; gap: 8px; }
-.quote-payment-row input { min-width: 0; font: inherit; }
-.quote-payment-row .quote-payment-print-date { display: none; }
 @media (max-width: 640px) { .action-row { flex-wrap: wrap; } .quote-payment-selector { margin-left: 0; } .quote-payment-rows { grid-template-columns: 1fr; } .quote-payment-row + .quote-payment-row { border-left: 0; border-top: 1px solid #d2d2d2; } }
-@media print { .quote-payment-plan h3 { background: #1a1a1a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .quote-payment-row .quote-payment-print-date { display: block; width: 100%; font-size: 11px; font-weight: normal; } }
+@media print { .quote-payment-plan h3 { background: #1a1a1a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .btn-light {
   padding: 6px 14px;
   font-size: 12px;
