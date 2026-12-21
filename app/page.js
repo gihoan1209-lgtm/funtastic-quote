@@ -592,6 +592,49 @@ function toKorean(value) {
   return `금${result}원정`
 }
 
+function QuotePreview({ quote, onClose }) {
+  const closeRef = useRef(null)
+  useEffect(() => {
+    const previous = document.activeElement
+    closeRef.current?.focus()
+    const handleKey = (event) => {
+      if (event.key === 'Escape') onClose()
+      if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus() }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => { document.removeEventListener('keydown', handleKey); previous?.focus?.() }
+  }, [onClose])
+  const previewItems = Array.isArray(quote.items) && quote.items.length ? quote.items : [createItem(1)]
+  const previewTotals = calculateQuoteTotals(previewItems)
+  const split = calculateSplitPayment(previewTotals.total)
+  const provider = { ...DEFAULT_SUPPLIER, ...quote.supplier }
+  const previewNotes = quote.notes?.length ? quote.notes : createDefaultNotes(quote.date || today())
+  return <div className="quote-preview-backdrop no-print" onClick={onClose}>
+    <div className="quote-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="quote-preview-heading" onClick={(event) => event.stopPropagation()}>
+      <div className="quote-preview-header"><h2 id="quote-preview-heading">견적서 미리보기</h2><button ref={closeRef} type="button" className="btn-light" onClick={onClose}>닫기</button></div>
+      <div className="quote-preview-scroll"><div className="quote-paper quote-preview-paper">
+        <div className="quote-title">견 적 서</div>
+        <div className="info-grid"><div className="info-left">
+          {[['날 짜', quote.date || today()], ['수 신', quote.recipient || ''], ['참 조', quote.recipientTitle || '대표이사 귀하']].map(([label, value]) => <div className="info-row" key={label}><span className="info-label">{label}</span><div className="info-val">{value}</div></div>)}
+          <div className="quote-intro">{quote.intro || '아래와 같이 납품 및 청구합니다.'}</div>
+        </div><div className="supplier-area"><div className="supplier-vertical">공급자</div><div className="supplier-fields">
+          <div className="info-row"><span className="info-label">등록번호</span><div className="info-val">{provider.reg}</div></div>
+          <div className="info-row"><span className="info-label compact-label">상 호</span><div className="info-val">{provider.name}</div><span className="info-label compact-label divided-label">성 명</span><div className="info-val">{provider.rep}</div></div>
+          <div className="info-row"><span className="info-label">사업장 주소</span><div className="info-val">{provider.addr}</div></div>
+          <div className="info-row"><span className="info-label compact-label">업 태</span><div className="info-val">{provider.biz}</div><span className="info-label compact-label divided-label">종 목</span><div className="info-val">{provider.type}</div></div>
+          <div className="info-row"><span className="info-label">전화번호</span><div className="info-val">{provider.tel}</div></div>
+        </div></div></div>
+        <div className="total-box"><div className="total-label">합계금액<br /><span>(공급가액+세액)</span></div><div><div className="total-amount">₩ {comma(previewTotals.total)}</div><div className="total-text">{toKorean(previewTotals.total)}</div></div></div>
+        <div className="quote-preview-table-wrap"><table className="items-table quote-preview-table"><thead><tr>{['No.', '품명', '옵션', '수량', '단가', '공급가액', '세액', '비고'].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
+          {previewItems.map((item, index) => { const { supply, vat } = calculateQuoteItem(item); return <tr key={item.id ?? index}><td>{index + 1}</td><td>{item.name}</td><td>{item.spec}</td><td>{formatGroupedNumber(item.qty)}</td><td>{formatGroupedNumber(item.price)}</td><td>{comma(supply)}</td><td>{comma(vat)}</td><td>{item.note}</td></tr> })}
+        </tbody><tfoot><tr><td colSpan={5}>합계</td><td>{comma(previewTotals.supply)}</td><td>{comma(previewTotals.vat)}</td><td /></tr></tfoot></table></div>
+        {quote.payment?.type === 'split' && <section className="quote-payment-plan" aria-label="선금 잔금 입금 안내"><h3>입금 안내</h3><div className="quote-payment-rows"><div className="quote-payment-row"><strong>선금 50%</strong><span>₩ {comma(split.deposit)}</span></div><div className="quote-payment-row"><strong>잔금 50%</strong><span>₩ {comma(split.balance)}</span></div></div></section>}
+        <div className="notes">{previewNotes.map((note, index) => <div className="note-item" key={index}><span className="note-prefix">※</span><span className="note-text quote-preview-note">{note}</span></div>)}</div>
+      </div></div>
+    </div>
+  </div>
+}
+
 export default function QuotePage() {
   const [activeTab, setActiveTab] = useState('sales')
   const [sales, setSales] = useState([])
@@ -640,6 +683,9 @@ export default function QuotePage() {
   const [payment, setPayment] = useState({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
   const [savedQuotes, setSavedQuotes] = useState([])
   const [selectedQuoteId, setSelectedQuoteId] = useState('')
+  const [editingQuoteId, setEditingQuoteId] = useState('')
+  const [previewQuote, setPreviewQuote] = useState(null)
+  const closePreview = useCallback(() => setPreviewQuote(null), [])
   const [linkedSaleId, setLinkedSaleId] = useState('')
 
   salesRef.current = sales
@@ -1774,6 +1820,7 @@ export default function QuotePage() {
     setPayment({ ...quote.payment, type: quote.payment?.type === 'split' ? 'split' : 'full', deposit: { ...quote.payment?.deposit, dueDate: quote.payment?.deposit?.dueDate || '' }, balance: { ...quote.payment?.balance, dueDate: quote.payment?.balance?.dueDate || '' } })
     if (quote.supplier) setSupplier({ ...DEFAULT_SUPPLIER, ...quote.supplier })
     setSelectedQuoteId(quote.id || '')
+    setEditingQuoteId(quote.id || '')
     setLinkedSaleId(quote.salesId || '')
   }
 
@@ -1820,6 +1867,7 @@ export default function QuotePage() {
       setNotes(createDefaultNotes(quoteDate))
       setPayment({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
       setSelectedQuoteId('')
+      setEditingQuoteId('')
       setLinkedSaleId(sale.id)
     }
     setActiveTab('quote')
@@ -1835,6 +1883,7 @@ export default function QuotePage() {
     setPayment({ type: 'full', deposit: { dueDate: '' }, balance: { dueDate: '' } })
     setNotes(createDefaultNotes())
     setSelectedQuoteId('')
+    setEditingQuoteId('')
     setLinkedSaleId('')
     setActiveTab('quote')
     writeAppHistory({ tab: 'quote' })
@@ -1842,7 +1891,7 @@ export default function QuotePage() {
 
   const saveQuote = () => {
     const now = new Date().toISOString()
-    const existingQuote = savedQuotes.find((quote) => quote.id === selectedQuoteId)
+    const existingQuote = savedQuotes.find((quote) => quote.id === editingQuoteId)
     const id = existingQuote?.id || makeId('quote')
     const snapshot = { date, recipient, recipientTitle, intro, items, notes, supplier, payment }
     const quote = {
@@ -1858,6 +1907,7 @@ export default function QuotePage() {
       : [quote, ...savedQuotes]
     persistQuotes(nextQuotes)
     setSelectedQuoteId(id)
+    setEditingQuoteId(id)
 
     if (linkedSaleId) {
       persistSales(sales.map((sale) => sale.id === linkedSaleId ? {
@@ -1884,6 +1934,7 @@ export default function QuotePage() {
         : sale))
     }
     setSelectedQuoteId('')
+    if (editingQuoteId === selectedQuoteId) setEditingQuoteId('')
   }
 
   const updateSupplier = (field, value) => setSupplier((previous) => ({ ...previous, [field]: value }))
@@ -1914,6 +1965,7 @@ export default function QuotePage() {
         {savedQuotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.title || quoteLabel(quote)}</option>)}
       </select>
       <button className="btn" onClick={loadQuote} disabled={!selectedQuoteId}>불러오기</button>
+      <button className="btn" onClick={() => setPreviewQuote(savedQuotes.find((quote) => quote.id === selectedQuoteId) || null)} disabled={!selectedQuoteId}>미리보기</button>
       <button className="btn" onClick={deleteQuote} disabled={!selectedQuoteId}>삭제</button>
       <button className="btn" onClick={createBlankQuote}>새 견적서</button>
       <button className="btn btn-white" onClick={handlePrint}>인쇄 / PDF</button>
@@ -1922,6 +1974,7 @@ export default function QuotePage() {
 
   return (
     <>
+      {previewQuote && <QuotePreview quote={previewQuote} onClose={closePreview} />}
       <header className="toolbar no-print">
         <div className="toolbar-left">
           <div className="toolbar-logo">펀타 영업·견적</div>
