@@ -592,7 +592,9 @@ function toKorean(value) {
   return `금${result}원정`
 }
 
-function QuotePreview({ quote, onClose }) {
+
+
+function SalesPreview({ sale, onClose }) {
   const closeRef = useRef(null)
   useEffect(() => {
     const previous = document.activeElement
@@ -604,33 +606,32 @@ function QuotePreview({ quote, onClose }) {
     document.addEventListener('keydown', handleKey)
     return () => { document.removeEventListener('keydown', handleKey); previous?.focus?.() }
   }, [onClose])
-  const previewItems = Array.isArray(quote.items) && quote.items.length ? quote.items : [createItem(1)]
-  const previewTotals = calculateQuoteTotals(previewItems)
-  const split = calculateSplitPayment(previewTotals.total)
-  const provider = { ...DEFAULT_SUPPLIER, ...quote.supplier }
-  const previewNotes = quote.notes?.length ? quote.notes : createDefaultNotes(quote.date || today())
-  return <div className="quote-preview-backdrop no-print" onClick={onClose}>
-    <div className="quote-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="quote-preview-heading" onClick={(event) => event.stopPropagation()}>
-      <div className="quote-preview-header"><h2 id="quote-preview-heading">견적서 미리보기</h2><button ref={closeRef} type="button" className="btn-light" onClick={onClose}>닫기</button></div>
-      <div className="quote-preview-scroll"><div className="quote-paper quote-preview-paper">
-        <div className="quote-title">견 적 서</div>
-        <div className="info-grid"><div className="info-left">
-          {[['날 짜', quote.date || today()], ['수 신', quote.recipient || ''], ['참 조', quote.recipientTitle || '대표이사 귀하']].map(([label, value]) => <div className="info-row" key={label}><span className="info-label">{label}</span><div className="info-val">{value}</div></div>)}
-          <div className="quote-intro">{quote.intro || '아래와 같이 납품 및 청구합니다.'}</div>
-        </div><div className="supplier-area"><div className="supplier-vertical">공급자</div><div className="supplier-fields">
-          <div className="info-row"><span className="info-label">등록번호</span><div className="info-val">{provider.reg}</div></div>
-          <div className="info-row"><span className="info-label compact-label">상 호</span><div className="info-val">{provider.name}</div><span className="info-label compact-label divided-label">성 명</span><div className="info-val">{provider.rep}</div></div>
-          <div className="info-row"><span className="info-label">사업장 주소</span><div className="info-val">{provider.addr}</div></div>
-          <div className="info-row"><span className="info-label compact-label">업 태</span><div className="info-val">{provider.biz}</div><span className="info-label compact-label divided-label">종 목</span><div className="info-val">{provider.type}</div></div>
-          <div className="info-row"><span className="info-label">전화번호</span><div className="info-val">{provider.tel}</div></div>
-        </div></div></div>
-        <div className="total-box"><div className="total-label">합계금액<br /><span>(공급가액+세액)</span></div><div><div className="total-amount">₩ {comma(previewTotals.total)}</div><div className="total-text">{toKorean(previewTotals.total)}</div></div></div>
-        <div className="quote-preview-table-wrap"><table className="items-table quote-preview-table"><thead><tr>{['No.', '품명', '옵션', '수량', '단가', '공급가액', '세액', '비고'].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
-          {previewItems.map((item, index) => { const { supply, vat } = calculateQuoteItem(item); return <tr key={item.id ?? index}><td>{index + 1}</td><td>{item.name}</td><td>{item.spec}</td><td>{formatGroupedNumber(item.qty)}</td><td>{formatGroupedNumber(item.price)}</td><td>{comma(supply)}</td><td>{comma(vat)}</td><td>{item.note}</td></tr> })}
-        </tbody><tfoot><tr><td colSpan={5}>합계</td><td>{comma(previewTotals.supply)}</td><td>{comma(previewTotals.vat)}</td><td /></tr></tfoot></table></div>
-        {quote.payment?.type === 'split' && <section className="quote-payment-plan" aria-label="선금 잔금 입금 안내"><h3>입금 안내</h3><div className="quote-payment-rows"><div className="quote-payment-row"><strong>선금 50%</strong><span>₩ {comma(split.deposit)}</span></div><div className="quote-payment-row"><strong>잔금 50%</strong><span>₩ {comma(split.balance)}</span></div></div></section>}
-        <div className="notes">{previewNotes.map((note, index) => <div className="note-item" key={index}><span className="note-prefix">※</span><span className="note-text quote-preview-note">{note}</span></div>)}</div>
-      </div></div>
+  const totals = calculateSaleTotals(sale)
+  const shipments = normalizedTrackingRows(sale.shipments, createShipment)
+  const payments = normalizedTrackingRows(sale.payments, createPayment)
+  const attachments = normalizedSaleAttachments(sale.attachments)
+  const shippingDifference = totals.shippingGross != null && totals.shippingCost != null ? totals.shippingGross - totals.shippingCost : null
+  const fields = [
+    ['견적일', sale.quoteDate], ['납기 희망일', sale.requestedDueDate], ['거래처명', sale.clientName],
+    ['대표자', sale.representativeName], ['사업자번호', sale.businessRegistrationNumber],
+    ['세금계산서 메일', sale.taxInvoiceEmail], ['연락처', sale.contactPhone], ['주소', sale.address],
+  ]
+  return <div className="sales-preview-backdrop no-print" onClick={onClose}>
+    <div className="sales-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="sales-preview-heading" onClick={(event) => event.stopPropagation()}>
+      <div className="sales-preview-header"><h2 id="sales-preview-heading">영업건 미리보기 · {sale.clientName || '거래처 미입력'}</h2><button ref={closeRef} type="button" className="btn-light" onClick={onClose}>닫기</button></div>
+      <div className="sales-preview-content">
+        <section><h3>거래처 정보</h3><div className="sales-preview-fields">{fields.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value || '—'}</strong></div>)}<div><span>영업 상태</span><strong>{SALE_STATUS[sale.status]?.label || '진행 전'}</strong></div></div></section>
+        <section><h3>출고 · 입금 현황</h3><div className="sales-preview-tracking">
+          <div><h4>출고</h4>{shipments.map((row, index) => <p key={row.id ?? index}><strong>{row.status === 'completed' ? '출고완료' : '출고대기'}</strong><span>{row.date || '날짜 미입력'}</span>{row.memo && <span>{row.memo}</span>}</p>)}</div>
+          <div><h4>입금</h4>{payments.map((row, index) => <p key={row.id ?? index}><strong>{row.status === 'completed' ? '입금완료' : '입금 대기'}</strong><span>{row.date || '날짜 미입력'}</span><span>{row.amount !== '' && row.amount != null ? money(Number(row.amount)) : '금액 미입력'}</span>{row.memo && <span>{row.memo}</span>}</p>)}</div>
+        </div></section>
+        <section><h3>품목 정보</h3><div className="sales-preview-table-wrap"><table className="sales-preview-table"><thead><tr>{['코드', '품목', '옵션', '수량', '개당 원가', '도매가', '공급가', '할인율', '매출 부가세', '개당 순이익', '순이익률'].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>
+          {(sale.items || []).map((item, index) => { const margin = calculateSaleItem(item); return <tr key={item.id ?? index}><td>{item.productCode || '—'}</td><td>{item.name || '—'}</td><td>{item.spec || '—'}</td><td>{item.qty === '' || item.qty == null ? '—' : formatGroupedNumber(item.qty)}</td><td>{money(item.cost === '' || item.cost == null ? null : Number(item.cost))}</td><td>{money(item.wholesalePrice === '' || item.wholesalePrice == null ? null : Number(item.wholesalePrice))}</td><td>{money(item.price === '' || item.price == null ? null : Number(item.price))}</td><td>{percent(margin.discountRate)}</td><td>{money(margin.unitVat)}</td><td>{money(margin.unitProfit)}</td><td>{percent(margin.unitProfitRate)}</td></tr> })}
+        </tbody></table></div></section>
+        <section><h3>TOTAL</h3><div className="sales-preview-fields">{[['총매출', money(totals.totalGross)], ['총 매출부가세', money(totals.totalVat)], ['총원가', money(totals.totalCost)], ['배송비 차액 (받은−실)', money(shippingDifference)], ['총순이익', money(totals.totalProfit)], ['순이익률', percent(totals.totalProfitRate)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div></section>
+        <section><h3>배송비</h3><div className="sales-preview-fields"><div><span>고객에게 청구</span><strong>{sale.includeShipping ? '반영' : '미반영'}</strong></div><div><span>받는 배송비</span><strong>{money(totals.shippingGross)}</strong></div><div><span>실 배송비</span><strong>{money(totals.shippingCost)}</strong></div></div></section>
+        {(sale.internalMemo || attachments.length > 0) && <section><h3>내부 메모 및 첨부파일</h3>{sale.internalMemo && <p className="sales-preview-memo">{sale.internalMemo}</p>}{attachments.length > 0 && <ul className="sales-preview-attachments">{attachments.map((attachment, index) => <li key={attachment.id ?? index}>{attachment.fileName}</li>)}</ul>}</section>}
+      </div>
     </div>
   </div>
 }
@@ -684,8 +685,8 @@ export default function QuotePage() {
   const [savedQuotes, setSavedQuotes] = useState([])
   const [selectedQuoteId, setSelectedQuoteId] = useState('')
   const [editingQuoteId, setEditingQuoteId] = useState('')
-  const [previewQuote, setPreviewQuote] = useState(null)
-  const closePreview = useCallback(() => setPreviewQuote(null), [])
+  const [previewSale, setPreviewSale] = useState(null)
+  const closeSalesPreview = useCallback(() => setPreviewSale(null), [])
   const [linkedSaleId, setLinkedSaleId] = useState('')
 
   salesRef.current = sales
@@ -1965,7 +1966,6 @@ export default function QuotePage() {
         {savedQuotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.title || quoteLabel(quote)}</option>)}
       </select>
       <button className="btn" onClick={loadQuote} disabled={!selectedQuoteId}>불러오기</button>
-      <button className="btn" onClick={() => setPreviewQuote(savedQuotes.find((quote) => quote.id === selectedQuoteId) || null)} disabled={!selectedQuoteId}>미리보기</button>
       <button className="btn" onClick={deleteQuote} disabled={!selectedQuoteId}>삭제</button>
       <button className="btn" onClick={createBlankQuote}>새 견적서</button>
       <button className="btn btn-white" onClick={handlePrint}>인쇄 / PDF</button>
@@ -1974,7 +1974,7 @@ export default function QuotePage() {
 
   return (
     <>
-      {previewQuote && <QuotePreview quote={previewQuote} onClose={closePreview} />}
+      {previewSale && <SalesPreview sale={previewSale} onClose={closeSalesPreview} />}
       <header className="toolbar no-print">
         <div className="toolbar-left">
           <div className="toolbar-logo">펀타 영업·견적</div>
@@ -2097,7 +2097,7 @@ export default function QuotePage() {
                 {filteredSales.length ? (
                   <div className="sales-table-wrap">
                     <table className="sales-table">
-                      <thead><tr><th className="sales-select-cell"><input ref={selectAllSalesRef} type="checkbox" checked={allFilteredSalesSelected} onChange={toggleAllFilteredSales} aria-label="현재 목록 전체 선택" disabled={!filteredSales.length} /></th><th>견적일</th><th>영업 상태</th><th>출고 현황</th><th>입금 현황</th><th>거래처</th><th>대표 품목</th><th>품목 수</th><th>총매출</th><th>총원가</th><th>총순이익</th><th>순이익률</th></tr></thead>
+                      <thead><tr><th className="sales-select-cell"><input ref={selectAllSalesRef} type="checkbox" checked={allFilteredSalesSelected} onChange={toggleAllFilteredSales} aria-label="현재 목록 전체 선택" disabled={!filteredSales.length} /></th><th>견적일</th><th>영업 상태</th><th>출고 현황</th><th>입금 현황</th><th>거래처</th><th>대표 품목</th><th>품목 수</th><th>총매출</th><th>총원가</th><th>총순이익</th><th>순이익률</th><th>미리보기</th></tr></thead>
                       <tbody>
                         {filteredSales.map((sale) => {
                           const quoteItems = quoteItemsFromSale(sale)
@@ -2142,6 +2142,7 @@ export default function QuotePage() {
                               <td className="amount">{money(saleTotals.totalCost)}</td>
                               <td className={`amount ${profit != null && profit < 0 ? 'amount-negative' : ''}`}>{money(profit)}</td>
                               <td className={`amount ${profitRate != null && profitRate < 0 ? 'amount-negative' : ''}`}>{percent(profitRate)}</td>
+                              <td><button type="button" className="btn-light sales-preview-button" aria-label={`${sale.clientName || '거래처 미입력'} 영업건 미리보기`} onClick={(event) => { event.stopPropagation(); setPreviewSale(sale) }}>미리보기</button></td>
                             </tr>
                           )
                         })}
